@@ -75,7 +75,6 @@ public class SelectionOverlayView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        canvas.drawColor(dim.getColor());
         dim.setColor(0x99000000);
         canvas.drawRect(0, 0, screenWidth, selection.top, dim);
         canvas.drawRect(0, selection.bottom, screenWidth, screenHeight, dim);
