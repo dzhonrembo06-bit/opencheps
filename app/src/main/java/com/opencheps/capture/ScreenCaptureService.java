@@ -85,6 +85,7 @@ public class ScreenCaptureService extends Service {
     private String lastDisplayedArrowFen = "";
     private int lostBoardCount = 0;
     private BoardDetector.Board lastKnownBoard;
+    private volatile BoardDetector.Board manualBoard;
     private List<ArrowOverlayView.Arrow> currentArrows = new ArrayList<>();
 
     @Nullable @Override public IBinder onBind(Intent i) { return null; }
@@ -168,6 +169,34 @@ public class ScreenCaptureService extends Service {
                         OverlayService.clearAll();
                         panelStatus("Recalibrating · show starting position");
                     }
+                    @Override public void onSelectBoard() {
+                        paused = true;
+                        OverlayService.clearAll();
+                        OverlayService.beginBoardSelection(new OverlayService.BoardSelectionListener() {
+                            @Override public void onApply(Rect screenBounds) {
+                                int left = Math.max(0, Math.round(screenBounds.left / capToScreenX));
+                                int top = Math.max(0, Math.round(screenBounds.top / capToScreenY));
+                                int side = Math.round(Math.min(
+                                        screenBounds.width() / capToScreenX,
+                                        screenBounds.height() / capToScreenY));
+                                side = Math.max(64, Math.min(side,
+                                        Math.min(captureW - left, captureH - top)));
+                                manualBoard = new BoardDetector.Board(left, top, side, 999.0);
+                                if (worker != null) worker.post(() -> {
+                                    classifier.reset();
+                                    resetGameState();
+                                    lostBoardCount = 0;
+                                    paused = false;
+                                    panelStatus("Board selected · show starting position");
+                                });
+                            }
+                            @Override public void onCancel() {
+                                paused = false;
+                                panelStatus("Board selection cancelled");
+                            }
+                        });
+                        panelStatus("Adjust the green frame around the board");
+                    }
                     @Override public void onSideChange(Side newSide) {
                         userSide = newSide;
                         Prefs.setUserSide(getApplicationContext(),
@@ -231,7 +260,14 @@ public class ScreenCaptureService extends Service {
             img.close();
             img = null;
 
-            BoardDetector.Board board = BoardDetector.locate(bmp);
+            BoardDetector.Board board = manualBoard != null
+                    ? manualBoard : BoardDetector.locate(bmp);
+            if (board != null && (board.left < 0 || board.top < 0
+                    || board.left + board.side > bmp.getWidth()
+                    || board.top + board.side > bmp.getHeight())) {
+                panelStatus("Selected frame is outside the screen · select again");
+                return;
+            }
 
             if (board == null) {
                 lostBoardCount++;
