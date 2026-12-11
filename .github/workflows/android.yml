@@ -1,3 +1,4 @@
+# Android CI: builds debug APKs for supported ABIs.
 name: Android CI
 
 on:
