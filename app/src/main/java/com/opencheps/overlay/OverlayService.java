@@ -22,6 +22,8 @@ public class OverlayService extends Service {
     private WindowManager wm;
     private ArrowOverlayView arrows;
     private FloatingPanel panel;
+    private SelectionOverlayView selectionView;
+    private WindowManager.LayoutParams selectionParams;
 
     @Nullable @Override public IBinder onBind(Intent i) { return null; }
 
@@ -55,9 +57,56 @@ public class OverlayService extends Service {
 
     @Override public void onDestroy() {
         try { if (arrows != null) wm.removeView(arrows); } catch (Exception ignored) {}
+        removeSelectionView();
         if (panel != null) panel.detach();
         instance = null;
         super.onDestroy();
+    }
+
+    public interface BoardSelectionListener {
+        void onApply(Rect screenBounds);
+        void onCancel();
+    }
+
+    public static void beginBoardSelection(BoardSelectionListener listener) {
+        if (instance == null || instance.selectionView != null) return;
+        instance.selectionView = new SelectionOverlayView(instance, new SelectionOverlayView.Listener() {
+            @Override public void onApply(Rect bounds) {
+                instance.removeSelectionView();
+                if (listener != null) listener.onApply(bounds);
+            }
+            @Override public void onCancel() {
+                instance.removeSelectionView();
+                if (listener != null) listener.onCancel();
+            }
+        });
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        instance.selectionParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        instance.selectionParams.gravity = Gravity.TOP | Gravity.START;
+        try {
+            instance.wm.addView(instance.selectionView, instance.selectionParams);
+        } catch (Exception e) {
+            Log.e(TAG, "addView selection failed", e);
+            instance.removeSelectionView();
+            if (listener != null) listener.onCancel();
+        }
+    }
+
+    private void removeSelectionView() {
+        if (selectionView != null) {
+            try { wm.removeView(selectionView); } catch (Exception ignored) {}
+            selectionView = null;
+            selectionParams = null;
+        }
     }
 
     public static FloatingPanel panel() {
