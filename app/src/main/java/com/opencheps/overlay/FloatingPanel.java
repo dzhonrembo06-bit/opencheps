@@ -21,7 +21,7 @@ public class FloatingPanel {
     private final WindowManager wm;
     private View root;
     private WindowManager.LayoutParams lp;
-    private TextView statusTv, evalTv, sideWhiteTv, sideBlackTv;
+    private TextView statusTv, evalTv, sideWhiteTv, sideBlackTv, selectBoardTv;
     private ImageButton toggleBtn;
     private boolean paused = false;
     private Side userSide = Side.WHITE;
@@ -32,6 +32,7 @@ public class FloatingPanel {
         void onStop();
         void onRecalibrate();
         void onSideChange(Side newSide);
+        void onSelectBoard();
     }
     private Listener listener;
 
@@ -50,6 +51,7 @@ public class FloatingPanel {
         evalTv      = root.findViewById(R.id.panelEval);
         sideWhiteTv = root.findViewById(R.id.sideWhite);
         sideBlackTv = root.findViewById(R.id.sideBlack);
+        selectBoardTv = root.findViewById(R.id.panelSelectBoard);
         toggleBtn   = root.findViewById(R.id.panelToggle);
         ImageButton stopBtn  = root.findViewById(R.id.panelStop);
         ImageButton recalBtn = root.findViewById(R.id.panelRecal);
@@ -69,6 +71,9 @@ public class FloatingPanel {
         });
         sideWhiteTv.setOnClickListener(v -> chooseSide(Side.WHITE));
         sideBlackTv.setOnClickListener(v -> chooseSide(Side.BLACK));
+        selectBoardTv.setOnClickListener(v -> {
+            if (listener != null) listener.onSelectBoard();
+        });
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
