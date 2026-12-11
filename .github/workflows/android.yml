@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/manual-board-selection ]
   workflow_dispatch:
 
 jobs:
